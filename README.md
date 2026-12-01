@@ -1,38 +1,45 @@
 ## Project Status
 
-### What Currently Works (`WecomePage.py`)
-- **Fullscreen Window Setup**: Launches a fullscreen window (`Esc` key exits fullscreen mode).
-- **Typewriter & Drip Animation**: Types out `"Hangman"` letter-by-letter on a `tk.Canvas` and spawns animated blood drips at ~30 FPS.
-- **Rules Display**: Renders the 4 custom game rules in the bottom-left corner.
-- **Interactive Start & Exit Buttons**:
-  - **Exit Button**: Closes the application cleanly (`root.destroy`) and includes hover color effects.
-  - **Save Bob Button**: Plays a drip animation on click, disables the button, and destroys the welcome frame after 1.2 seconds to transition out.
-- **Image Loading**: Loads `bob.png` into memory via `tk.PhotoImage`.
+### What Currently Works
+- **Welcome Screen (`WecomePage.py`)**:
+  - **Fullscreen Window Setup**: Launches a fullscreen window (`Esc` key exits fullscreen mode).
+  - **Typewriter & Drip Animation**: Types out `"Hangman"` letter-by-letter on a `tk.Canvas` and spawns animated blood drips at ~30 FPS.
+  - **Rules Display**: Renders the 4 custom game rules in the bottom-left corner.
+  - **Interactive Start & Exit Buttons**:
+    - **Exit Button**: Closes the application cleanly (`root.destroy`) and includes hover color effects.
+    - **Save Bob Button**: Plays a drip animation on click, disables the button, and destroys the welcome frame after 1.2 seconds to transition out.
+  - **Image Loading**: Loads `bob.png` into memory via `tk.PhotoImage`.
+- **Core Gameplay Loop (`Gamplay.py`)**:
+  - **Playable Frame (`create_gameplay`)**: Renders the `"Save Bob."` title, masked secret word display (`_ _ _ _`), wrong guess counter (`0/5`), text entry box, and `"Guess"` button (with `Enter` key binding).
+  - **Input Validation & State Tracking**: Validates single alphabetical characters, prevents duplicate guesses, and updates the masked word and attempt counter in real time.
+  - **Win/Loss Detection**: Triggers victory (`"You saved Bob!"`) and game-over (`"The word was..."`) popup alerts via `tkinter.messagebox`.
 
 ### What Needs to Be Coded / Fixed
-- **Welcome Screen Image Placement (`WecomePage.py`)**: `art_label` is created in `extra_art()`, but `.place()` or `.pack()` is missing, so Bob's image is not yet visible on screen. Also update `tk.PhotoImage(file="bob.png")` to use the `img_path` variable already defined above it so it works from any directory.
+- **Welcome Screen Image Placement (`WecomePage.py`)**:
+  - Add `.place()` or `.pack()` to `art_label` inside `extra_art()` so Bob's image is visible on screen.
+  - Update `tk.PhotoImage(file="bob.png")` to use the `img_path` variable already defined above it so it works from any directory.
+- **Core Gameplay Upgrades (`Gamplay.py`)**:
+  - Replace the hardcoded `"Smith"` secret word in `CreateSecretWord()` with random selection from a word bank.
+  - Implement the **10-second countdown timer** per turn that penalizes the player if time runs out.
+  - Replace the `tk.Entry` text input with the on-screen A–Z keyboard and connect win/loss states to `FinalPage.py` instead of `messagebox` popups.
 - **Main Game Screen (`Graphics.py`)**:
   - Fix indentation errors inside `create_window_graphics()`.
-  - Remove copied welcome-screen calls (`animate_text`, `show_rules`, `extra_art`) and replace them with the gameplay layout.
+  - Remove copied welcome-screen calls (`animate_text`, `show_rules`, `extra_art`) and integrate the gameplay UI.
   - Build the **on-screen A–Z keyboard** using your defined palette (`keyboard_background`, `key_color`, `correct_guess_key`) and add the fade-out effect for correct guesses.
-  - Add the **word blank display** (`_ _ _ _`) and **Bob's punishment/hangman stage area** (`bob_background` — note: add `#` to `"#432C16"`).
-- **Core Game Logic (`Gamplay.py`)**:
-  - Implement random word selection from a word bank.
-  - Build the **10-second countdown timer** per turn that penalizes the player if time runs out.
-  - Handle letter validation, tracking guessed letters, and checking win/loss conditions.
+  - Add **Bob's punishment/hangman stage area** (`bob_background` — note: add `#` to `"#432C16"`).
 - **Scoring & End Screen (`Scoring.py`, `FinalPage.py`)**:
   - Track remaining attempts/time and calculate final score.
   - Create the game-over / victory screen with a "Play Again" option.
 - **Screen Navigation (`Main.py`)**:
-  - Connect `WecomePage.py`, `Graphics.py`, `Gamplay.py`, and `FinalPage.py` under a single `tk.Tk()` root window so clicking **"Save Bob."** launches the actual game instead of leaving a blank window.
+  - Connect `WecomePage.py`, `Gamplay.py`, `Graphics.py`, and `FinalPage.py` under a single `tk.Tk()` root window so clicking **"Save Bob."** launches the gameplay frame instead of leaving a blank window.
 
 ---
 
 ## Project Structure
 
 - `WecomePage.py` – Welcome screen UI, title animations, rules, and start/exit buttons.
-- `Graphics.py` – Color theme variables and main gameplay window setup.
-- `Gamplay.py` – Core Hangman rules, word bank, and 10-second turn timer.
+- `Gamplay.py` – Core Hangman rules, guess validation, win/loss detection, and gameplay UI prototype.
+- `Graphics.py` – Color theme variables and main gameplay window styling.
 - `Scoring.py` – Score and penalty tracking.
 - `FinalPage.py` – Win/loss end screen.
 - `Main.py` – Master controller connecting all screens.
