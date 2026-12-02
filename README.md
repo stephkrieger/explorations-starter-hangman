@@ -13,6 +13,9 @@
   - **Playable Frame (`create_gameplay`)**: Renders the `"Save Bob."` title, masked secret word display (`_ _ _ _`), wrong guess counter (`0/5`), text entry box, and `"Guess"` button (with `Enter` key binding).
   - **Input Validation & State Tracking**: Validates single alphabetical characters, prevents duplicate guesses, and updates the masked word and attempt counter in real time.
   - **Win/Loss Detection**: Triggers victory (`"You saved Bob!"`) and game-over (`"The word was..."`) popup alerts via `tkinter.messagebox`.
+ - **Scoring & End Screen (`Scoring.py`, `FinalPage.py`)**:
+  - Track remaining attempts/time and calculate final score.
+  - Create the game-over / victory screen with a "Play Again" option.
 
 ### What Needs to Be Coded / Fixed
 - **Welcome Screen Image Placement (`WecomePage.py`)**:
@@ -27,9 +30,6 @@
   - Remove copied welcome-screen calls (`animate_text`, `show_rules`, `extra_art`) and integrate the gameplay UI.
   - Build the **on-screen A–Z keyboard** using your defined palette (`keyboard_background`, `key_color`, `correct_guess_key`) and add the fade-out effect for correct guesses.
   - Add **Bob's punishment/hangman stage area** (`bob_background` — note: add `#` to `"#432C16"`).
-- **Scoring & End Screen (`Scoring.py`, `FinalPage.py`)**:
-  - Track remaining attempts/time and calculate final score.
-  - Create the game-over / victory screen with a "Play Again" option.
 - **Screen Navigation (`Main.py`)**:
   - Connect `WecomePage.py`, `Gamplay.py`, `Graphics.py`, and `FinalPage.py` under a single `tk.Tk()` root window so clicking **"Save Bob."** launches the gameplay frame instead of leaving a blank window.
 
