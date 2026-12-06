@@ -66,9 +66,9 @@ def animate_final_text(canvas, sentence, char_idx=0):
 
     if char_idx < len(sentence):
         char = sentence[char_idx]
-
+# Calculate the starting x-position so the title is centered as the letters are typed out 
         char_spacing = 55
-        total_width = len(sentence) * char_spacing
+        total_width = (len(sentence) - 1)  * char_spacing
         canvas_width = int(canvas["width"])
 
         start_x = (canvas_width - total_width) // 2
@@ -83,6 +83,7 @@ def animate_final_text(canvas, sentence, char_idx=0):
         )
 
         if char != " ":
+# The size and the position of the letter so blood drips can generate underneath it 
             x1, y1, x2, y2 = canvas.bbox(text_id)
             spawn_drips(canvas, x1, x2, y2)
 
@@ -207,7 +208,7 @@ def create_window_final(root, won, secret_word, restart_game=None):
 
     root.title("Hangman - The End")
     root.attributes("-fullscreen", True)
-
+#The user can exit the fullscreen mods by pressing Escape
     root.bind(
         "<Escape>",
         lambda event: root.attributes("-fullscreen", False)
@@ -217,7 +218,7 @@ def create_window_final(root, won, secret_word, restart_game=None):
     bg_frame = tk.Frame(root, bg=bg_color)
     bg_frame.pack(fill="both", expand=True)
 
-    # Determine the outcome
+    # Determine the outcome (change the title depending) 
     if won:
         title = "Bob Survived."
         message = "You have escaped the entity."
