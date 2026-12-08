@@ -1,0 +1,3 @@
+WelcomePage contains the graphics and creates a window
+GamePlay has the code for the main game loop and code to update the welcome window
+The main file runs the game (as of right now WelcomePage can also run the full prototype bc Gameplay is imported into it and the updated window runs through WelcomePage)
