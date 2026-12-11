@@ -2,8 +2,8 @@ import os
 import random
 import tkinter as tk
 from tkinter import messagebox
-import tkinter.font as tkf
 import FinalPage
+import Gamplay as Gameplay
 
 root = tk.Tk()
 root.title("Hangman")
@@ -20,24 +20,25 @@ list_of_buttons = {}
 # Game and timer globals
 letter_boxes = []
 current_word = ""
+hidden_word = []
+guessed_letters = []
 TOTAL_SECONDS = 10
 timer_canvas = None
 clock_arc = None
 timer_text = None
-timer_id = None  # Tracks the active countdown loop so it can be canceled
+timer_id = None
 
-# Bob image frames & canvas globals
+# Bob & bone saw image frames & canvas globals
 art_canvas = None
 bob_canvas_img = None
-wrong_guesses = 0
+saw_img = None
+saw_canvas_img = None
 
-# Pair each image with its (x_offset, y_offset) in pixels from the canvas center.
-# Adjust these numbers (+x = right, -x = left, +y = down, -y = up) until Bob stays completely still.
 bob_frames = [
     ("Bob.png", 0, 0),
     ("Bob_left_arm_missing.png", 0, 0),
-    ("botharms_leftleg_missing.png",0, 0),
-    ("section 2(8).png", 0, 0),
+    ("botharms_leftleg_missing.png", 0, 0),
+    ("Section 2(8).png", 0, 0),
     ("everything_missing.png", 0, 0),
 ]
 loaded_bob_images = []
@@ -46,10 +47,12 @@ BOB_BOX_HEIGHT = 400
 
 
 def preload_images():
-    """Loads all Bob images and sizes the canvas to fit the largest frame without clipping."""
-    global BOB_BOX_WIDTH, BOB_BOX_HEIGHT
+    global BOB_BOX_WIDTH, BOB_BOX_HEIGHT, saw_img
     loaded_bob_images.clear()
     script_dir = os.path.dirname(os.path.abspath(__file__))
+
+    saw_path = os.path.join(script_dir, "bone_saw.png")
+    saw_img = tk.PhotoImage(file=saw_path).subsample(2)
 
     max_w, max_h = 0, 0
     for filename, _, _ in bob_frames:
@@ -59,13 +62,14 @@ def preload_images():
         max_w = max(max_w, img.width())
         max_h = max(max_h, img.height())
 
-    # Add a small buffer so the top of his head never clips
     BOB_BOX_WIDTH = max_w + 20
     BOB_BOX_HEIGHT = max_h + 20
 
 
 def create_window_graphics():
-    """Creates window where the game is played."""
+    global current_word, hidden_word, guessed_letters
+    current_word, hidden_word, guessed_letters = Gameplay.start_game()
+
     screen_width = root.winfo_screenwidth()
     screen_height = root.winfo_screenheight()
     root.geometry(f"{screen_width}x{screen_height}")
@@ -77,20 +81,68 @@ def create_window_graphics():
     bg_frame = tk.Frame(root, bg="gray")
     bg_frame.pack(fill="both", expand=True)
 
-    # Reduced height & padding so title_canvas doesn't overlap the top of Bob's head
-    title_canvas = tk.Canvas(
-        bg_frame, width=800, height=140, bg="gray", highlightthickness=0
-    )
+    title_canvas = tk.Canvas(bg_frame, width=800, height=140, bg="gray", highlightthickness=0)
     title_canvas.pack(pady=15)
 
     extra_art(bg_frame)
-    create_letter_boxes(bg_frame, "HANGMAN")
+    create_letter_boxes(bg_frame, current_word)
     create_keyboard(bg_frame)
     timer_art(bg_frame)
     hint_button(bg_frame)
 
+
+def retry_game():
+    global timer_id
+    if timer_id is not None:
+        root.after_cancel(timer_id)
+        timer_id = None
+
+    list_of_buttons.clear()
+    letter_boxes.clear()
+
+    for widget in root.winfo_children():
+        widget.destroy()
+
+    create_window_graphics()
+
+
+def trigger_blood_splatter():
+    if art_canvas is None:
+        return
+
+    center_x = BOB_BOX_WIDTH // 2
+    center_y = BOB_BOX_HEIGHT // 2
+    shades = ["#8a0303", "#a80000", "#660000", "#b30000"]
+    particles = []
+
+    for _ in range(28):
+        x = center_x + random.randint(-25, 25)
+        y = center_y + random.randint(-25, 25)
+        r = random.randint(4, 11)
+        color = random.choice(shades)
+        vx = random.uniform(-11, 11)
+        vy = random.uniform(-12, 6)
+        drop_id = art_canvas.create_oval(x - r, y - r, x + r, y + r, fill=color, outline="")
+        particles.append([drop_id, vx, vy])
+
+    def animate_step(step):
+        if step >= 18:
+            for drop_id, _, _ in particles:
+                art_canvas.delete(drop_id)
+            return
+
+        for p in particles:
+            drop_id, vx, vy = p
+            art_canvas.move(drop_id, vx, vy)
+            p[1] *= 0.88
+            p[2] += 1.1
+
+        root.after(25, animate_step, step + 1)
+
+    animate_step(0)
+
+
 def update_bob_images(stage):
-    """Updates Bob's image and moves it by its exact pixel offset so his head stays locked."""
     if stage < len(loaded_bob_images):
         _, offset_x, offset_y = bob_frames[stage]
         art_canvas.itemconfig(bob_canvas_img, image=loaded_bob_images[stage])
@@ -99,11 +151,12 @@ def update_bob_images(stage):
             (BOB_BOX_WIDTH // 2) + offset_x,
             (BOB_BOX_HEIGHT // 2) + offset_y,
         )
+        if stage > 0:
+            trigger_blood_splatter()
 
 
 def extra_art(parent_frame):
-    """Places Bob inside an auto-sized canvas below the title. With a box around him"""
-    global art_canvas, bob_canvas_img
+    global art_canvas, bob_canvas_img, saw_canvas_img
     art_canvas = tk.Canvas(
         parent_frame,
         width=BOB_BOX_WIDTH,
@@ -121,31 +174,47 @@ def extra_art(parent_frame):
     )
     update_bob_images(0)
 
+    saw_canvas_img = art_canvas.create_image(10, 10, image=saw_img, anchor=tk.NW)
+
 
 def on_key_press(letter):
-    """Handles letter guesses and updates Bob on wrong guesses."""
-    global wrong_guesses
+    global hidden_word
+
+    if Gameplay.already_guessed(letter, guessed_letters):
+        return
+
+    Gameplay.add_guess(letter, guessed_letters)
     btn = list_of_buttons.get(letter)
     if btn:
         btn.config(state=tk.DISABLED)
 
-    if letter in current_word:
+    if Gameplay.check_guess(current_word, letter):
         if btn:
             btn.config(bg=correct_guess_key)
-        for i, char in enumerate(current_word):
-            if char == letter and letter_boxes[i] is not None:
-                letter_boxes[i].config(text=letter)
+
+        hidden_word = Gameplay.reveal_letter(current_word, hidden_word, letter)
+
+        for i, char in enumerate(hidden_word):
+            if char != "_" and letter_boxes[i] is not None:
+                letter_boxes[i].config(text=char)
+
         reset_timer()
+
+        if Gameplay.player_won(hidden_word):
+            if timer_id is not None:
+                root.after_cancel(timer_id)
+            messagebox.showinfo("You Won!", f"You guessed {current_word}!")
     else:
         if btn:
             btn.config(bg="gray")
-        # Increment wrong guesses and change Bob's image
-        wrong_guesses += 1
-        update_bob_images(wrong_guesses)
 
-        # Trigger game over on the final image
-        if wrong_guesses >= len(bob_frames) - 1:
-            messagebox.showinfo("Game Over", "You ran out of guesses!")
+        stage = Gameplay.punish_bob()
+        update_bob_images(stage)
+
+        if Gameplay.player_lost():
+            if timer_id is not None:
+                root.after_cancel(timer_id)
+            messagebox.showinfo("Game Over", f"You ran out of guesses! The word was {current_word}.")
 
 
 def on_button_click(*args):
@@ -153,13 +222,7 @@ def on_button_click(*args):
 
 
 def hint_button(parent_frame):
-    btn_canvas = tk.Canvas(
-        parent_frame,
-        width=280,
-        height=70,
-        bg="gray",
-        highlightthickness=0,
-    )
+    btn_canvas = tk.Canvas(parent_frame, width=480, height=70, bg="gray", highlightthickness=0)
     btn_canvas.place(relx=0.5, rely=0.94, anchor=tk.CENTER)
 
     hint_btn = tk.Button(
@@ -176,14 +239,32 @@ def hint_button(parent_frame):
         cursor="hand2",
         command=lambda: on_button_click(hint_btn, btn_canvas, parent_frame),
     )
-    btn_canvas.create_window(140, 35, window=hint_btn)
+    btn_canvas.create_window(130, 35, window=hint_btn)
 
     hint_btn.bind("<Enter>", lambda e: hint_btn.config(bg="#8a0303", fg="#1a1a1a"))
     hint_btn.bind("<Leave>", lambda e: hint_btn.config(bg="#333333", fg="#8a0303"))
 
+    retry_btn = tk.Button(
+        btn_canvas,
+        text="Retry",
+        font=("Courier", 20, "bold"),
+        bg="#333333",
+        fg="#8a0303",
+        activebackground="gray",
+        activeforeground="white",
+        relief="ridge",
+        bd=4,
+        width=10,
+        cursor="hand2",
+        command=retry_game,
+    )
+    btn_canvas.create_window(350, 35, window=retry_btn)
+
+    retry_btn.bind("<Enter>", lambda e: retry_btn.config(bg="#8a0303", fg="#1a1a1a"))
+    retry_btn.bind("<Leave>", lambda e: retry_btn.config(bg="#333333", fg="#8a0303"))
+
 
 def create_letter_boxes(parent_frame, word):
-    """Creates themed letter boxes below the center image."""
     global letter_boxes, current_word
     current_word = word.upper()
     letter_boxes.clear()
@@ -224,7 +305,7 @@ def create_keyboard(parent_frame):
         ["Z", "X", "C", "V", "B", "N", "M"],
     ]
 
-    for row_index, row_letters in enumerate(rows):
+    for row_letters in rows:
         row_frame = tk.Frame(keyboard_frame, bg="gray")
         row_frame.pack(pady=3)
         for letter in row_letters:
@@ -245,8 +326,112 @@ def create_keyboard(parent_frame):
             list_of_buttons[letter] = btn
 
 
+def timer_art(parent_frame):
+    global timer_canvas, clock_arc, timer_text
+    timer_canvas = tk.Canvas(parent_frame, width=140, height=140, bg="gray", highlightthickness=0)
+    timer_canvas.place(relx=0.82, rely=0.36, anchor=tk.CENTER)
+
+    timer_canvas.create_oval(10, 10, 130, 130, fill="#333333", outline="#8a0303", width=4)
+    clock_arc = timer_canvas.create_arc(10, 10, 130, 130, start=90, extent=359.9, fill="#8a0303", outline="")
+    timer_text = timer_canvas.create_text(70, 70, text=str(TOTAL_SECONDS), font=("Courier", 28, "bold"), fill="white")
+    countdown(TOTAL_SECONDS)
+
+
+def countdown(seconds_left):
+    global timer_id
+    if seconds_left >= 0:
+        timer_canvas.itemconfig(timer_text, text=str(seconds_left))
+def create_letter_boxes(parent_frame, word):
+    global letter_boxes, current_word
+    current_word = word.upper()
+    letter_boxes.clear()
+
+    word_frame = tk.Frame(parent_frame, bg=background)
+    word_frame.place(relx=0.5, rely=0.67, anchor=tk.CENTER)
+
+    for i, char in enumerate(current_word):
+        if char == " ":
+            spacer = tk.Label(word_frame, text=" ", bg=background, width=2)
+            spacer.grid(row=0, column=i, padx=4)
+            letter_boxes.append(None)
+        else:
+            box = tk.Label(
+                word_frame,
+                text="",
+                font=("Courier", 28, "bold"),
+                width=2,
+                height=1,
+                bg=key_color,
+                fg=font_color,
+                relief="ridge",
+                bd=4,
+                highlightbackground=keyboard_background,
+                highlightthickness=2,
+            )
+            box.grid(row=0, column=i, padx=6)
+            letter_boxes.append(box)
+
+
+def create_keyboard(parent_frame):
+    keyboard_frame = tk.Frame(parent_frame, bg="gray")
+    keyboard_frame.place(relx=0.5, rely=0.81, anchor=tk.CENTER)
+
+    rows = [
+        ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"],
+        ["A", "S", "D", "F", "G", "H", "J", "K", "L"],
+        ["Z", "X", "C", "V", "B", "N", "M"],
+    ]
+
+    for row_letters in rows:
+        row_frame = tk.Frame(keyboard_frame, bg="gray")
+        row_frame.pack(pady=3)
+        for letter in row_letters:
+            btn = tk.Button(
+                row_frame,
+                text=letter,
+                font=("Courier", 16, "bold"),
+                width=3,
+                height=1,
+                bg="#8a0303",
+                fg="black",
+                activebackground="#8a0303",
+                relief="ridge",
+                bd=3,
+                command=lambda l=letter: on_key_press(l),
+            )
+            btn.pack(side=tk.LEFT, padx=3)
+            list_of_buttons[letter] = btn
+
+
+def timer_art(parent_frame):
+    global timer_canvas, clock_arc, timer_text
+    timer_canvas = tk.Canvas(
+        parent_frame, width=140, height=140, bg="gray", highlightthickness=0
+    )
+    timer_canvas.place(relx=0.82, rely=0.36, anchor=tk.CENTER)
+
+    timer_canvas.create_oval(10, 10, 130, 130, fill="#333333", outline="#8a0303", width=4)
+    clock_arc = timer_canvas.create_arc(
+        10, 10, 130, 130, start=90, extent=359.9, fill="#8a0303", outline=""
+    )
+    timer_text = timer_canvas.create_text(
+        70, 70, text=str(TOTAL_SECONDS), font=("Courier", 28, "bold"), fill="white"
+    )
+    countdown(TOTAL_SECONDS)
+
+
+def countdown(seconds_left):
+    global timer_id
+    if seconds_left >= 0:
+        timer_canvas.itemconfig(timer_text, text=str(seconds_left))
+        extent = (seconds_left / TOTAL_SECONDS) * 359.9
+        timer_canvas.itemconfig(clock_arc, extent=extent)
+        timer_id = root.after(1000, countdown, seconds_left - 1)
+    else:
+        final_page()
+
+
 def reset_timer():
-    """Cancels the current countdown and restarts from TOTAL_SECONDS."""
     global timer_id
     if timer_id is not None:
         root.after_cancel(timer_id)
@@ -255,72 +440,10 @@ def reset_timer():
 
 
 def final_page():
-    """Runs when the timer reaches 0."""
-    messagebox.showinfo("Time's Up!", "You ran out of time!")
-
-
-def timer_art(parent_frame):
-    """Creates and starts the circular countdown timer in the top-right corner."""
-    global timer_canvas, clock_arc, timer_text
-    canvas_size = 130
-    timer_canvas = tk.Canvas(
-        parent_frame,
-        width=canvas_size,
-        height=canvas_size,
-        bg="gray",
-        highlightthickness=0,
-    )
-    timer_canvas.place(relx=0.90, rely=0.12, anchor=tk.CENTER)
-
-    # Background ring
-    timer_canvas.create_oval(
-        15, 15, canvas_size - 15, canvas_size - 15, outline="#333333", width=8
-    )
-
-    # Shrinking progress arc (starts at 12 o'clock)
-    clock_arc = timer_canvas.create_arc(
-        15,
-        15,
-        canvas_size - 15,
-        canvas_size - 15,
-        start=90,
-        extent=-359.9,
-        outline="#8a0303",
-        width=8,
-        style=tk.ARC,
-    )
-
-    # Center countdown text
-    timer_text = timer_canvas.create_text(
-        canvas_size / 2,
-        canvas_size / 2,
-        text=f"{TOTAL_SECONDS}s",
-        font=("Courier", 20, "bold"),
-        fill="black",
-    )
-
-    # Start the initial countdown
-    reset_timer()
-
-
-def countdown(seconds_left):
-    global timer_id
-    if seconds_left > 0:
-        timer_canvas.itemconfig(timer_text, text=f"{seconds_left}s")
-        angle = -359.9 * (seconds_left / TOTAL_SECONDS)
-        timer_canvas.itemconfig(clock_arc, extent=angle)
-        timer_id = root.after(1000, countdown, seconds_left - 1)
-    else:
-        timer_id = None
-        timer_canvas.itemconfig(timer_text, text="0s")
-        timer_canvas.itemconfig(clock_arc, extent=0)
-        final_page()
-
-
-def main():
-    create_window_graphics()
-    root.mainloop()
+    messagebox.showinfo("Time's Up!", f"Time ran out! The word was {current_word}.")
 
 
 if __name__ == "__main__":
-    main()
+    create_window_graphics()
+    root.mainloop()
+
