@@ -28,7 +28,7 @@ clock_arc = None
 timer_text = None
 timer_id = None
 
-# Bob & bone saw image frames & canvas globals
+# Bob and bone saw image frames and canvas globals
 art_canvas = None
 bob_canvas_img = None
 saw_img = None
@@ -41,12 +41,14 @@ bob_frames = [
     ("Section 2(8).png", 0, 0),
     ("everything_missing.png", 0, 0),
 ]
+
 loaded_bob_images = []
 BOB_BOX_WIDTH = 400
 BOB_BOX_HEIGHT = 400
 
 
 def preload_images():
+    """Load ALL images"""
     global BOB_BOX_WIDTH, BOB_BOX_HEIGHT, saw_img
     loaded_bob_images.clear()
     script_dir = os.path.dirname(os.path.abspath(__file__))
@@ -67,8 +69,11 @@ def preload_images():
 
 
 def create_window_graphics():
+    """Create the screen sized window and title"""
     global current_word, hidden_word, guessed_letters
     current_word, hidden_word, guessed_letters = Gameplay.start_game()
+
+    root.title("Hangman")
 
     screen_width = root.winfo_screenwidth()
     screen_height = root.winfo_screenheight()
@@ -110,6 +115,8 @@ def trigger_blood_splatter():
     if art_canvas is None:
         return
 
+    canvas = art_canvas
+
     center_x = BOB_BOX_WIDTH // 2
     center_y = BOB_BOX_HEIGHT // 2
     shades = ["#8a0303", "#a80000", "#660000", "#b30000"]
@@ -122,18 +129,24 @@ def trigger_blood_splatter():
         color = random.choice(shades)
         vx = random.uniform(-11, 11)
         vy = random.uniform(-12, 6)
-        drop_id = art_canvas.create_oval(x - r, y - r, x + r, y + r, fill=color, outline="")
+        drop_id = canvas.create_oval(
+            x - r, y - r, x + r, y + r,
+            fill=color, outline=""
+        )
         particles.append([drop_id, vx, vy])
 
     def animate_step(step):
+        if not canvas.winfo_exists():
+            return
+
         if step >= 18:
             for drop_id, _, _ in particles:
-                art_canvas.delete(drop_id)
+                canvas.delete(drop_id)
             return
 
         for p in particles:
             drop_id, vx, vy = p
-            art_canvas.move(drop_id, vx, vy)
+            canvas.move(drop_id, vx, vy)
             p[1] *= 0.88
             p[2] += 1.1
 
@@ -145,7 +158,10 @@ def trigger_blood_splatter():
 def update_bob_images(stage):
     if stage < len(loaded_bob_images):
         _, offset_x, offset_y = bob_frames[stage]
-        art_canvas.itemconfig(bob_canvas_img, image=loaded_bob_images[stage])
+        art_canvas.itemconfig(
+            bob_canvas_img,
+            image=loaded_bob_images[stage]
+        )
         art_canvas.coords(
             bob_canvas_img,
             (BOB_BOX_WIDTH // 2) + offset_x,
@@ -174,7 +190,9 @@ def extra_art(parent_frame):
     )
     update_bob_images(0)
 
-    saw_canvas_img = art_canvas.create_image(10, 10, image=saw_img, anchor=tk.NW)
+    saw_canvas_img = art_canvas.create_image(
+        10, 10, image=saw_img, anchor=tk.NW
+    )
 
 
 def on_key_press(letter):
@@ -185,6 +203,7 @@ def on_key_press(letter):
 
     Gameplay.add_guess(letter, guessed_letters)
     btn = list_of_buttons.get(letter)
+
     if btn:
         btn.config(state=tk.DISABLED)
 
@@ -192,7 +211,9 @@ def on_key_press(letter):
         if btn:
             btn.config(bg=correct_guess_key)
 
-        hidden_word = Gameplay.reveal_letter(current_word, hidden_word, letter)
+        hidden_word = Gameplay.reveal_letter(
+            current_word, hidden_word, letter
+        )
 
         for i, char in enumerate(hidden_word):
             if char != "_" and letter_boxes[i] is not None:
@@ -200,10 +221,10 @@ def on_key_press(letter):
 
         reset_timer()
 
+        # Open the winning screen
         if Gameplay.player_won(hidden_word):
-            if timer_id is not None:
-                root.after_cancel(timer_id)
-            messagebox.showinfo("You Won!", f"You guessed {current_word}!")
+            final_page(True)
+
     else:
         if btn:
             btn.config(bg="gray")
@@ -211,10 +232,9 @@ def on_key_press(letter):
         stage = Gameplay.punish_bob()
         update_bob_images(stage)
 
+        # Open the losing screen
         if Gameplay.player_lost():
-            if timer_id is not None:
-                root.after_cancel(timer_id)
-            messagebox.showinfo("Game Over", f"You ran out of guesses! The word was {current_word}.")
+            final_page(False)
 
 
 def on_button_click(*args):
@@ -341,6 +361,8 @@ def countdown(seconds_left):
     global timer_id
     if seconds_left >= 0:
         timer_canvas.itemconfig(timer_text, text=str(seconds_left))
+
+
 def create_letter_boxes(parent_frame, word):
     global letter_boxes, current_word
     current_word = word.upper()
@@ -428,7 +450,8 @@ def countdown(seconds_left):
         timer_canvas.itemconfig(clock_arc, extent=extent)
         timer_id = root.after(1000, countdown, seconds_left - 1)
     else:
-        final_page()
+        timer_id = None
+        final_page(False)
 
 
 def reset_timer():
@@ -439,11 +462,28 @@ def reset_timer():
     countdown(TOTAL_SECONDS)
 
 
-def final_page():
-    messagebox.showinfo("Time's Up!", f"Time ran out! The word was {current_word}.")
+# Open the final page when the game ends
+def final_page(won=False):
+    global timer_id
+
+    # Stop the countdown
+    if timer_id is not None:
+        root.after_cancel(timer_id)
+        timer_id = None
+
+    # Remove the gameplay graphics
+    for widget in root.winfo_children():
+        widget.destroy()
+
+    # Open the final page
+    FinalPage.create_window_final(
+        root,
+        won,
+        current_word,
+        retry_game
+    )
 
 
 if __name__ == "__main__":
     create_window_graphics()
     root.mainloop()
-
