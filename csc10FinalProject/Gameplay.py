@@ -3,13 +3,14 @@ import tkinter as tk
 import random
 import FinalPage
 import Scoring
+import WelcomePage
 
 wrong_guesses = 0
 max_attempts = 5
 
 word_bank = ["survive", "hangman", "neilson", "smithie", "gardens", "college"]
 
-TOTAL_SECONDS = 10
+TOTAL_SECONDS = 30
 
 
 def create_secret_word():
@@ -96,15 +97,17 @@ def create_gameplay(root, restart_game=None):
     )
     title_label.pack(pady=15)
 
-    # Bob display (does not require an image file)
-    bob_label = tk.Label(
-        game_frame,
-        text="BOB",
-        font=("Courier", 30, "bold"),
-        bg="gray",
-        fg="#8a0303"
-    )
-    bob_label.pack(pady=5)
+    # Bob display 
+#     bob_label = tk.Label(
+#         game_frame,
+#         text="BOB",
+#         font=("Courier", 30, "bold"),
+#         bg="gray",
+#         fg="#8a0303"
+#     )
+#     bob_label.pack(pady=5)
+    bob = WelcomePage.extra_art(game_frame)
+
 
     bob_status = tk.Label(
         game_frame,

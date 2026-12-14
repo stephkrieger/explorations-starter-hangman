@@ -159,7 +159,7 @@ def extra_art(parent_frame):
 
     # Keep a reference to prevent garbage collection
     art_label.image = img
-    art_label.place(relx=0.75, rely=0.5, anchor="center")
+    art_label.place(relx=0.9, rely=0.5, anchor="center")
 
 
 def on_button_click(root, btn, canvas, parent_frame, start_game):

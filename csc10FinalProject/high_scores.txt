@@ -1,0 +1,3 @@
+bob,100
+sus,2
+Sophia Smith,2

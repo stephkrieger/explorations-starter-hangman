@@ -1,8 +1,8 @@
-#finalPage#finalPage
+#finalPage
 
 import tkinter as tk
 import random
-
+import Scoring
 # Color and animation settings
 bg_color = "gray"
 drip_color = "#8a0303"
@@ -66,9 +66,9 @@ def animate_final_text(canvas, sentence, char_idx=0):
 
     if char_idx < len(sentence):
         char = sentence[char_idx]
-
+# Calculate the starting x-position so the title is centered as the letters are typed out 
         char_spacing = 55
-        total_width = len(sentence) * char_spacing
+        total_width = (len(sentence) - 1)  * char_spacing
         canvas_width = int(canvas["width"])
 
         start_x = (canvas_width - total_width) // 2
@@ -83,6 +83,7 @@ def animate_final_text(canvas, sentence, char_idx=0):
         )
 
         if char != " ":
+# The size and the position of the letter so blood drips can generate underneath it 
             x1, y1, x2, y2 = canvas.bbox(text_id)
             spawn_drips(canvas, x1, x2, y2)
 
@@ -207,7 +208,7 @@ def create_window_final(root, won, secret_word, restart_game=None):
 
     root.title("Hangman - The End")
     root.attributes("-fullscreen", True)
-
+#The user can exit the fullscreen mods by pressing Escape
     root.bind(
         "<Escape>",
         lambda event: root.attributes("-fullscreen", False)
@@ -217,7 +218,7 @@ def create_window_final(root, won, secret_word, restart_game=None):
     bg_frame = tk.Frame(root, bg=bg_color)
     bg_frame.pack(fill="both", expand=True)
 
-    # Determine the outcome
+    # Determine the outcome (change the title depending) 
     if won:
         title = "Bob Survived."
         message = "You have escaped the entity."
@@ -267,7 +268,38 @@ def create_window_final(root, won, secret_word, restart_game=None):
     )
 
     word_label.pack(pady=10)
+    # High score leaderboard
+    leaderboard_title = tk.Label(
+        bg_frame,
+        text="TOP 5 WINNING STREAKS",
+        font=("Courier", 22, "bold"),
+        bg=bg_color,
+        fg="#8a0303"
+    )
 
+    leaderboard_title.pack(pady=10)
+
+    scores = Scoring.get_top_scores()
+
+    if scores:
+        leaderboard_text = ""
+
+        for i, (name, score) in enumerate(scores, start=1):
+            leaderboard_text += f"{i}. {name} - {score} wins\n"
+
+    else:
+        leaderboard_text = "No high scores yet!"
+
+    leaderboard_label = tk.Label(
+        bg_frame,
+        text=leaderboard_text,
+        font=("Courier", 16, "bold"),
+        bg=bg_color,
+        fg="#222222",
+        justify="center"
+    )
+
+    leaderboard_label.pack(pady=5)
     # Button container
     button_frame = tk.Frame(bg_frame, bg=bg_color)
     button_frame.pack(pady=15)
