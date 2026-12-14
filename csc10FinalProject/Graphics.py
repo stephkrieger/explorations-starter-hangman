@@ -6,7 +6,7 @@ from tkinter import messagebox
 from unittest.mock import patch
 
 import FinalPage
-import Gamplay as Gameplay
+import Gameplay
 import WecomePage
 import Scoring
 
