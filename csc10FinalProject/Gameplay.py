@@ -1,4 +1,3 @@
-#Gameplay File
 
 import tkinter as tk
 import random
@@ -9,6 +8,8 @@ wrong_guesses = 0
 max_attempts = 5
 
 word_bank = ["survive", "hangman", "neilson", "smithie", "gardens", "college"]
+
+TOTAL_SECONDS = 10
 
 
 def create_secret_word():
@@ -43,7 +44,8 @@ def add_guess(guess, guessed_letters):
 
 def punish_bob():
     global wrong_guesses
-    wrong_guesses += 1
+    if wrong_guesses < max_attempts:
+        wrong_guesses += 1
     return wrong_guesses
 
 
@@ -77,6 +79,10 @@ def create_gameplay(root, restart_game=None):
 
     secret_word, hidden_word, guessed_letters = start_game()
 
+    list_of_buttons = {}
+    timer_id = None
+    game_over = False
+
     game_frame = tk.Frame(root, bg="gray")
     game_frame.pack(fill="both", expand=True)
 
@@ -88,8 +94,26 @@ def create_gameplay(root, restart_game=None):
         bg="gray",
         fg="#8a0303"
     )
+    title_label.pack(pady=15)
 
-    title_label.pack(pady=30)
+    # Bob display (does not require an image file)
+    bob_label = tk.Label(
+        game_frame,
+        text="BOB",
+        font=("Courier", 30, "bold"),
+        bg="gray",
+        fg="#8a0303"
+    )
+    bob_label.pack(pady=5)
+
+    bob_status = tk.Label(
+        game_frame,
+        text="Help Bob by guessing the word!",
+        font=("Courier", 16),
+        bg="gray",
+        fg="#222222"
+    )
+    bob_status.pack(pady=5)
 
     # Hidden word
     word_label = tk.Label(
@@ -99,8 +123,7 @@ def create_gameplay(root, restart_game=None):
         bg="gray",
         fg="#222222"
     )
-
-    word_label.pack(pady=25)
+    word_label.pack(pady=15)
 
     # Attempts remaining
     attempts_label = tk.Label(
@@ -110,48 +133,90 @@ def create_gameplay(root, restart_game=None):
         bg="gray",
         fg="#8a0303"
     )
-
-    attempts_label.pack(pady=10)
+    attempts_label.pack(pady=5)
 
     # Guessed letters
     guessed_label = tk.Label(
         game_frame,
         text="Guessed letters: None",
-        font=("Courier", 18),
+        font=("Courier", 16),
         bg="gray",
         fg="#222222"
     )
+    guessed_label.pack(pady=5)
 
-    guessed_label.pack(pady=10)
+    # Timer
+    timer_label = tk.Label(
+        game_frame,
+        text=f"Time left: {TOTAL_SECONDS}",
+        font=("Courier", 20, "bold"),
+        bg="gray",
+        fg="#8a0303"
+    )
+    timer_label.pack(pady=5)
 
     # Instructions
     instructions_label = tk.Label(
         game_frame,
-        text="Enter one letter at a time:",
+        text="Choose a letter:",
         font=("Courier", 18),
         bg="gray",
         fg="#222222"
     )
+    instructions_label.pack(pady=5)
 
-    instructions_label.pack(pady=15)
+    def stop_timer():
+        nonlocal timer_id
 
-    # Guess entry
-    guess_entry = tk.Entry(
-        game_frame,
-        font=("Courier", 24),
-        width=5,
-        justify="center"
-    )
+        if timer_id is not None:
+            root.after_cancel(timer_id)
+            timer_id = None
 
-    guess_entry.pack(pady=10)
+    def finish_game(won):
+        nonlocal game_over
 
-    def Guess():
+        if game_over:
+            return
+
+        game_over = True
+        stop_timer()
+
+        if won:
+            Scoring.record_win()
+        else:
+            Scoring.record_loss(root)
+
+        game_frame.destroy()
+
+        FinalPage.create_window_final(
+            root, won, secret_word, restart_game
+        )
+
+    def countdown(seconds_left):
+        nonlocal timer_id
+
+        if game_over or not game_frame.winfo_exists():
+            return
+
+        if seconds_left <= 0:
+            timer_label.config(text="Time left: 0")
+            timer_id = None
+            finish_game(False)
+            return
+
+        timer_label.config(text=f"Time left: {seconds_left}")
+        timer_id = root.after(
+            1000, countdown, seconds_left - 1
+        )
+
+    def reset_timer():
+        stop_timer()
+        countdown(TOTAL_SECONDS)
+
+    def Guess(guess):
         """Checks the player's guess."""
 
-        guess = guess_entry.get().upper()
-        guess_entry.delete(0, tk.END)
-
-        if len(guess) != 1 or not guess.isalpha():
+        if game_over:
             return
 
         if already_guessed(guess, guessed_letters):
@@ -159,10 +224,28 @@ def create_gameplay(root, restart_game=None):
 
         add_guess(guess, guessed_letters)
 
+        btn = list_of_buttons[guess]
+        btn.config(state=tk.DISABLED)
+
         if check_guess(secret_word, guess):
+            btn.config(bg="gray", fg="black")
+
             reveal_letter(secret_word, hidden_word, guess)
+
+            bob_status.config(
+                text="Good guess! Bob is safe for now."
+            )
+
+            reset_timer()
+
         else:
+            btn.config(bg="#555555", fg="white")
+
             punish_bob()
+
+            bob_status.config(
+                text="Wrong guess! Bob is running out of chances."
+            )
 
         # Update the screen
         word_label.config(text=" ".join(hidden_word))
@@ -177,26 +260,66 @@ def create_gameplay(root, restart_game=None):
 
         # Check if the player won or lost
         if player_won(hidden_word):
-            Scoring.record_win()
-
-            game_frame.destroy()
-            FinalPage.create_window_final(
-                root, True, secret_word, restart_game
-            )
+            finish_game(True)
 
         elif player_lost():
-            Scoring.record_loss(root)
+            finish_game(False)
 
-            game_frame.destroy()
-            FinalPage.create_window_final(
-                root, False, secret_word, restart_game
+    # Create keyboard
+    keyboard_frame = tk.Frame(game_frame, bg="gray")
+    keyboard_frame.pack(pady=10)
+
+    rows = [
+        ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"],
+        ["A", "S", "D", "F", "G", "H", "J", "K", "L"],
+        ["Z", "X", "C", "V", "B", "N", "M"]
+    ]
+
+    for row_letters in rows:
+        row_frame = tk.Frame(keyboard_frame, bg="gray")
+        row_frame.pack(pady=3)
+
+        for letter in row_letters:
+            btn = tk.Button(
+                row_frame,
+                text=letter,
+                font=("Courier", 16, "bold"),
+                width=3,
+                height=1,
+                bg="#8a0303",
+                fg="black",
+                activebackground="#8a0303",
+                relief="ridge",
+                bd=3,
+                cursor="hand2",
+                command=lambda l=letter: Guess(l)
             )
 
-    # Guess button
-    guess_button = tk.Button(
+            btn.pack(side=tk.LEFT, padx=3)
+            list_of_buttons[letter] = btn
+
+    # Hint button
+    def use_hint():
+        unguessed_letters = [
+            letter for letter in set(secret_word)
+            if letter not in guessed_letters
+        ]
+
+        if unguessed_letters:
+            hint_letter = random.choice(unguessed_letters)
+            Guess(hint_letter)
+
+        if not game_over:
+            hint_button.config(
+                state=tk.DISABLED,
+                bg="gray",
+                fg="#333333"
+            )
+
+    hint_button = tk.Button(
         game_frame,
-        text="Guess",
-        font=("Courier", 20, "bold"),
+        text="Hint",
+        font=("Courier", 18, "bold"),
         bg="#333333",
         fg="#8a0303",
         activebackground="gray",
@@ -205,18 +328,41 @@ def create_gameplay(root, restart_game=None):
         bd=4,
         width=10,
         cursor="hand2",
-        command=Guess
+        command=use_hint
     )
+    hint_button.pack(pady=8)
 
-    guess_button.pack(pady=15)
+    # Retry button
+    def retry_game():
+        stop_timer()
+        game_frame.destroy()
 
-    # Allow Enter key to submit a guess
-    guess_entry.bind("<Return>", lambda event: Guess())
+        if restart_game is not None:
+            restart_game()
+        else:
+            create_gameplay(root)
+
+    retry_button = tk.Button(
+        game_frame,
+        text="Retry",
+        font=("Courier", 16, "bold"),
+        bg="#333333",
+        fg="#8a0303",
+        activebackground="gray",
+        activeforeground="white",
+        relief="ridge",
+        bd=4,
+        width=10,
+        cursor="hand2",
+        command=retry_game
+    )
+    retry_button.pack(pady=5)
 
     # Exit button
     ExitButton(game_frame, root)
 
-    guess_entry.focus_set()
+    # Start timer
+    countdown(TOTAL_SECONDS)
 
 
 def ExitButton(parent_frame, root):
@@ -237,4 +383,4 @@ def ExitButton(parent_frame, root):
         command=root.destroy
     )
 
-    exit_button.pack(pady=20)
+    exit_button.pack(pady=5)
