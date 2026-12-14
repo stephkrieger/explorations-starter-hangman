@@ -242,9 +242,24 @@ def on_key_press(letter):
         # Open the losing screen
         if Gameplay.player_lost():
             final_page(False)
+def on_button_click(hint_btn, btn_canvas, parent_frame):
+    """Reveal one unguessed letter and disable the Hint button"""
+    unguessed_letters = [
+        char for char in set(current_word)
+        if char != " " and not Gameplay.already_guessed(char, guessed_letters)
+    ]
+
+    if unguessed_letters:
+        hint_letter = random.choice(unguessed_letters)
+        on_key_press(hint_letter)
+
+    hint_btn.config(state=tk.DISABLED, bg="gray", fg="#333333")
+    hint_btn.unbind("<Enter>")
+    hint_btn.unbind("<Leave>")
 
 
 def hint_button(parent_frame):
+    """Creates hint buttons visuals"""
     btn_canvas = tk.Canvas(parent_frame, width=480, height=70, bg="gray", highlightthickness=0)
     btn_canvas.place(relx=0.5, rely=0.94, anchor=tk.CENTER)
 
@@ -287,7 +302,40 @@ def hint_button(parent_frame):
     retry_btn.bind("<Leave>", lambda e: retry_btn.config(bg="#333333", fg="#8a0303"))
 
 
+
+def create_keyboard(parent_frame):
+    """Crreates keyboard and shading key function"""
+    keyboard_frame = tk.Frame(parent_frame, bg="gray")
+    keyboard_frame.place(relx=0.5, rely=0.81, anchor=tk.CENTER)
+
+    rows = [
+        ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"],
+        ["A", "S", "D", "F", "G", "H", "J", "K", "L"],
+        ["Z", "X", "C", "V", "B", "N", "M"],
+    ]
+
+    for row_letters in rows:
+        row_frame = tk.Frame(keyboard_frame, bg="gray")
+        row_frame.pack(pady=3)
+        for letter in row_letters:
+            btn = tk.Button(
+                row_frame,
+                text=letter,
+                font=("Courier", 16, "bold"),
+                width=3,
+                height=1,
+                bg="#8a0303",
+                fg="black",
+                activebackground="#8a0303",
+                relief="ridge",
+                bd=3,
+                command=lambda l=letter: on_key_press(l),
+            )
+            btn.pack(side=tk.LEFT, padx=3)
+            list_of_buttons[letter] = btn
+
 def create_letter_boxes(parent_frame, word):
+    """Add letter box art"""
     global letter_boxes, current_word
     current_word = word.upper()
     letter_boxes.clear()
@@ -318,117 +366,8 @@ def create_letter_boxes(parent_frame, word):
             letter_boxes.append(box)
 
 
-def create_keyboard(parent_frame):
-    keyboard_frame = tk.Frame(parent_frame, bg="gray")
-    keyboard_frame.place(relx=0.5, rely=0.81, anchor=tk.CENTER)
-
-    rows = [
-        ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"],
-        ["A", "S", "D", "F", "G", "H", "J", "K", "L"],
-        ["Z", "X", "C", "V", "B", "N", "M"],
-    ]
-
-    for row_letters in rows:
-        row_frame = tk.Frame(keyboard_frame, bg="gray")
-        row_frame.pack(pady=3)
-        for letter in row_letters:
-            btn = tk.Button(
-                row_frame,
-                text=letter,
-                font=("Courier", 16, "bold"),
-                width=3,
-                height=1,
-                bg="#8a0303",
-                fg="black",
-                activebackground="#8a0303",
-                relief="ridge",
-                bd=3,
-                command=lambda l=letter: on_key_press(l),
-            )
-            btn.pack(side=tk.LEFT, padx=3)
-            list_of_buttons[letter] = btn
-
-
 def timer_art(parent_frame):
-    global timer_canvas, clock_arc, timer_text
-    timer_canvas = tk.Canvas(parent_frame, width=140, height=140, bg="gray", highlightthickness=0)
-    timer_canvas.place(relx=0.82, rely=0.36, anchor=tk.CENTER)
-
-    timer_canvas.create_oval(10, 10, 130, 130, fill="#333333", outline="#8a0303", width=4)
-    clock_arc = timer_canvas.create_arc(10, 10, 130, 130, start=90, extent=359.9, fill="#8a0303", outline="")
-    timer_text = timer_canvas.create_text(70, 70, text=str(TOTAL_SECONDS), font=("Courier", 28, "bold"), fill="white")
-    countdown(TOTAL_SECONDS)
-
-
-def countdown(seconds_left):
-    global timer_id
-    if seconds_left >= 0:
-        timer_canvas.itemconfig(timer_text, text=str(seconds_left))
-
-
-def create_letter_boxes(parent_frame, word):
-    global letter_boxes, current_word
-    current_word = word.upper()
-    letter_boxes.clear()
-
-    word_frame = tk.Frame(parent_frame, bg=background)
-    word_frame.place(relx=0.5, rely=0.67, anchor=tk.CENTER)
-
-    for i, char in enumerate(current_word):
-        if char == " ":
-            spacer = tk.Label(word_frame, text=" ", bg=background, width=2)
-            spacer.grid(row=0, column=i, padx=4)
-            letter_boxes.append(None)
-        else:
-            box = tk.Label(
-                word_frame,
-                text="",
-                font=("Courier", 28, "bold"),
-                width=2,
-                height=1,
-                bg=key_color,
-                fg=font_color,
-                relief="ridge",
-                bd=4,
-                highlightbackground=keyboard_background,
-                highlightthickness=2,
-            )
-            box.grid(row=0, column=i, padx=6)
-            letter_boxes.append(box)
-
-
-def create_keyboard(parent_frame):
-    keyboard_frame = tk.Frame(parent_frame, bg="gray")
-    keyboard_frame.place(relx=0.5, rely=0.81, anchor=tk.CENTER)
-
-    rows = [
-        ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"],
-        ["A", "S", "D", "F", "G", "H", "J", "K", "L"],
-        ["Z", "X", "C", "V", "B", "N", "M"],
-    ]
-
-    for row_letters in rows:
-        row_frame = tk.Frame(keyboard_frame, bg="gray")
-        row_frame.pack(pady=3)
-        for letter in row_letters:
-            btn = tk.Button(
-                row_frame,
-                text=letter,
-                font=("Courier", 16, "bold"),
-                width=3,
-                height=1,
-                bg="#8a0303",
-                fg="black",
-                activebackground="#8a0303",
-                relief="ridge",
-                bd=3,
-                command=lambda l=letter: on_key_press(l),
-            )
-            btn.pack(side=tk.LEFT, padx=3)
-            list_of_buttons[letter] = btn
-
-
-def timer_art(parent_frame):
+    """Creates art for the timer(Two circles of differnt color)"""
     global timer_canvas, clock_arc, timer_text
     timer_canvas = tk.Canvas(
         parent_frame, width=140, height=140, bg="gray", highlightthickness=0
@@ -467,6 +406,7 @@ def reset_timer():
 
 # Open the final page when the game ends
 def final_page(won=False):
+    """Opens the final page when the game ends using final_page module"""
     global timer_id
 
     # Stop the countdown
