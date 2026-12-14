@@ -4,6 +4,7 @@ import tkinter as tk
 from tkinter import messagebox
 import FinalPage
 import Gamplay as Gameplay
+import WecomePage
 
 root = tk.Tk()
 root.title("Hangman")
@@ -97,6 +98,7 @@ def create_window_graphics():
 
 
 def retry_game():
+    """The retry function"""
     global timer_id
     if timer_id is not None:
         root.after_cancel(timer_id)
@@ -112,6 +114,7 @@ def retry_game():
 
 
 def trigger_blood_splatter():
+    """Blood splatters everytime a player gets a letter wrong"""
     if art_canvas is None:
         return
 
@@ -136,6 +139,7 @@ def trigger_blood_splatter():
         particles.append([drop_id, vx, vy])
 
     def animate_step(step):
+        """animate blood"""
         if not canvas.winfo_exists():
             return
 
@@ -156,6 +160,7 @@ def trigger_blood_splatter():
 
 
 def update_bob_images(stage):
+    """Update bobs image everytime a user gets the letter wrong"""
     if stage < len(loaded_bob_images):
         _, offset_x, offset_y = bob_frames[stage]
         art_canvas.itemconfig(
@@ -172,6 +177,7 @@ def update_bob_images(stage):
 
 
 def extra_art(parent_frame):
+    """Other art outside of bob, e.g. bone saw, box"""
     global art_canvas, bob_canvas_img, saw_canvas_img
     art_canvas = tk.Canvas(
         parent_frame,
@@ -196,6 +202,7 @@ def extra_art(parent_frame):
 
 
 def on_key_press(letter):
+    """Checks if the letter is correct. If it is puts the letter in the box"""
     global hidden_word
 
     if Gameplay.already_guessed(letter, guessed_letters):
@@ -235,10 +242,6 @@ def on_key_press(letter):
         # Open the losing screen
         if Gameplay.player_lost():
             final_page(False)
-
-
-def on_button_click(*args):
-    pass
 
 
 def hint_button(parent_frame):
@@ -485,5 +488,5 @@ def final_page(won=False):
 
 
 if __name__ == "__main__":
-    create_window_graphics()
+    WecomePage.create_window_welcome(root, create_window_graphics)
     root.mainloop()
